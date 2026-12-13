@@ -1,0 +1,45 @@
+{
+    "name": "@somarlyonks/pi-link-deps",
+    "version": "1.1.0",
+    "type": "module",
+    "description": "Symlink @earendil-works/* and typebox packages from a local managed Pi install into a repo's node_modules for dev tooling.",
+    "author": "Sy <somarl@live.com>",
+    "homepage": "https://github.com/somarlyonks/fe#readme",
+    "license": "MIT",
+    "main": "src/index.mjs",
+    "exports": {
+        ".": "./src/index.mjs"
+    },
+    "bin": {
+        "pi-link-deps": "bin/pi-link-deps.mjs"
+    },
+    "files": [
+        "src",
+        "bin",
+        "README.md"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/somarlyonks/fe.git"
+    },
+    "bugs": {
+        "url": "https://github.com/somarlyonks/fe/issues"
+    },
+    "engines": {
+        "node": ">=18"
+    },
+    "keywords": [
+        "pi",
+        "pi-coding-agent",
+        "pi-tui",
+        "typebox",
+        "symlink",
+        "postinstall"
+    ],
+    "scripts": {
+        "test": "node --test"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
+}

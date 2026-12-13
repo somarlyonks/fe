@@ -38,8 +38,13 @@ export default defineConfig(
         ],
         rules: {
             '@stylistic/space-before-function-paren': ['error', 'always'],
-            '@stylistic/object-curly-spacing': ['error', 'never'],
-            '@stylistic/jsx-one-expression-per-line': ['error', {allow: 'single-child'}],
+            '@stylistic/list-style': ['error', {
+                singleLine: {
+                    spacing: 'never',
+                },
+            }],
+            '@stylistic/jsx-one-expression-per-line': ['off'],
+            '@stylistic/multiline-ternary': ['off'],
         },
     },
     {
