@@ -10,6 +10,9 @@ export const DEFAULT_INSTALL_ROOT = join(homedir(), '.pi', 'agent', 'install')
 /** Package scope Pi publishes its runtime packages under. */
 const SCOPE = '@earendil-works'
 
+/** Unscoped host packages Pi also aliases at runtime. */
+const HOST_PACKAGES = ['typebox']
+
 /**
  * @typedef {object} LinkPiDepsOptions
  * @property {string} [target] Directory whose node_modules receives the links. Defaults to $INIT_CWD, then cwd.
@@ -22,6 +25,7 @@ const SCOPE = '@earendil-works'
  * @property {string} [reason] Why linking was skipped, when ok is false.
  * @property {string} [version] Pi release version that was linked.
  * @property {string[]} linked Package names that were linked.
+ * @property {string[]} skipped Host packages skipped because a non-symlink copy already exists.
  * @property {string} [scopeDir] node_modules/@earendil-works directory that was populated.
  */
 
@@ -44,9 +48,9 @@ function resolveVersion (installRoot) {
 }
 
 /**
- * Symlink the `@earendil-works/*` packages from a local managed Pi install into
- * a target repo's node_modules, so TypeScript/editors/eslint resolve exactly the
- * API version the installed Pi runs.
+ * Symlink the `@earendil-works/*` and host packages (`typebox`) from a local
+ * managed Pi install into a target repo's node_modules, so
+ * TypeScript/editors/eslint resolve exactly the API version the installed Pi runs.
  *
  * Pi aliases these packages at runtime, so the links are dev-tooling only.
  * @param {LinkPiDepsOptions} [options]
@@ -58,28 +62,31 @@ export function linkPiDeps (options = {}) {
         = options.installRoot ?? process.env.PI_MANAGED_INSTALL_ROOT ?? DEFAULT_INSTALL_ROOT
 
     if (!existsSync(installRoot)) {
-        return {ok: false, linked: [], reason: `Pi install root not found: ${installRoot}`}
+        return {ok: false, linked: [], skipped: [], reason: `Pi install root not found: ${installRoot}`}
     }
 
     const version = resolveVersion(installRoot)
     if (!version) {
-        return {ok: false, linked: [], reason: `No release version under ${installRoot}`}
+        return {ok: false, linked: [], skipped: [], reason: `No release version under ${installRoot}`}
     }
 
-    const scopeDir = join(installRoot, 'releases', version, 'node_modules', SCOPE)
+    const releaseModules = join(installRoot, 'releases', version, 'node_modules')
+    const scopeDir = join(releaseModules, SCOPE)
     if (!existsSync(scopeDir)) {
-        return {ok: false, linked: [], reason: `Release packages not found: ${scopeDir}`}
+        return {ok: false, linked: [], skipped: [], reason: `Release packages not found: ${scopeDir}`}
     }
 
-    const destDir = join(target, 'node_modules', SCOPE)
+    const targetModules = join(target, 'node_modules')
+    const destDir = join(targetModules, SCOPE)
     mkdirSync(destDir, {recursive: true})
 
+    const symlinkType = process.platform === 'win32' ? 'junction' : 'dir'
     const names = readdirSync(scopeDir).filter(name =>
         existsSync(join(scopeDir, name, 'package.json')))
     for (const name of names) {
         const dest = join(destDir, name)
         rmSync(dest, {recursive: true, force: true})
-        symlinkSync(join(scopeDir, name), dest, process.platform === 'win32' ? 'junction' : 'dir')
+        symlinkSync(join(scopeDir, name), dest, symlinkType)
     }
 
     // Drop links we created for packages that are no longer in the release.
@@ -89,5 +96,28 @@ export function linkPiDeps (options = {}) {
         if (lstatSync(dest).isSymbolicLink()) rmSync(dest, {force: true})
     }
 
-    return {ok: true, version, linked: names, scopeDir: destDir}
+    const linked = [...names]
+    const skipped = []
+
+    for (const name of HOST_PACKAGES) {
+        const src = join(releaseModules, name)
+        const dest = join(targetModules, name)
+        const existing = lstatSync(dest, {throwIfNoEntry: false})
+
+        if (!existsSync(join(src, 'package.json'))) {
+            if (existing?.isSymbolicLink()) rmSync(dest, {force: true})
+            continue
+        }
+
+        if (existing && !existing.isSymbolicLink()) {
+            skipped.push(name)
+            continue
+        }
+
+        if (existing) rmSync(dest, {force: true})
+        symlinkSync(src, dest, symlinkType)
+        linked.push(name)
+    }
+
+    return {ok: true, version, linked, skipped, scopeDir: destDir}
 }

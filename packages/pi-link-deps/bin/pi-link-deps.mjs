@@ -9,7 +9,7 @@ import {linkPiDeps} from '../src/index.mjs'
 
 const HELP = `Usage: pi-link-deps [options]
 
-Symlink the @earendil-works/* packages from a local managed Pi install into a
+Symlink the @earendil-works/* and typebox packages from a local managed Pi install into a
 repo's node_modules so TypeScript, editors, and eslint match the installed Pi.
 
 Options:
@@ -71,7 +71,12 @@ const result = linkPiDeps({target: options.dir, installRoot: options.root})
 if (result.ok) {
     if (!options.quiet) {
         process.stdout.write(
-            `[pi-link-deps] Linked ${result.linked.length} @earendil-works packages from Pi ${result.version}: ${result.linked.join(', ')}\n`,
+            `[pi-link-deps] Linked ${result.linked.length} packages from Pi ${result.version}: ${result.linked.join(', ')}\n`,
+        )
+    }
+    if (result.skipped.length) {
+        process.stderr.write(
+            `[pi-link-deps] Skipped ${result.skipped.join(', ')} (already installed in node_modules)\n`,
         )
     }
     process.exit(0)

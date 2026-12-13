@@ -2,7 +2,7 @@
     "name": "@somarlyonks/pi-link-deps",
     "version": "1.0.0",
     "type": "module",
-    "description": "Symlink @earendil-works/* packages from a local managed Pi install into a repo's node_modules for dev tooling.",
+    "description": "Symlink @earendil-works/* and typebox packages from a local managed Pi install into a repo's node_modules for dev tooling.",
     "author": "Sy <somarl@live.com>",
     "homepage": "https://github.com/somarlyonks/fe#readme",
     "license": "MIT",
@@ -32,6 +32,7 @@
         "pi",
         "pi-coding-agent",
         "pi-tui",
+        "typebox",
         "symlink",
         "postinstall"
     ],

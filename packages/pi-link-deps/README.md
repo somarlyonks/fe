@@ -1,6 +1,6 @@
 # @somarlyonks/pi-link-deps
 
-Symlink the `@earendil-works/*` packages from a local [managed Pi install](https://pi.dev)
+Symlink the `@earendil-works/*` and `typebox` packages from a local [managed Pi install](https://pi.dev)
 into a repo's `node_modules`, so TypeScript, editors, and eslint resolve exactly the API
 version the installed Pi runs.
 
@@ -49,7 +49,7 @@ pi-link-deps --strict         # exit non-zero when linking is skipped
 
 1. `$PI_MANAGED_INSTALL_ROOT` (Pi exports it to child processes), else `~/.pi/agent/install`.
 2. The active release from `<root>/current-version`, falling back to the greatest `<root>/releases/*`.
-3. Symlinks every package in `<release>/node_modules/@earendil-works` into `<target>/node_modules/@earendil-works`.
+3. Symlinks every package in `<release>/node_modules/@earendil-works` into `<target>/node_modules/@earendil-works`, and symlinks `<release>/node_modules/typebox` into `<target>/node_modules/typebox` unless a real (non-symlink) `typebox` install already exists there.
 
 ## API
 
@@ -57,5 +57,5 @@ pi-link-deps --strict         # exit non-zero when linking is skipped
 import {linkPiDeps} from '@somarlyonks/pi-link-deps'
 
 const result = linkPiDeps({target: process.cwd()})
-// {ok: true, version: '1.1.0', linked: ['pi-tui', ...], scopeDir: '.../node_modules/@earendil-works'}
+// {ok: true, version: '1.1.0', linked: ['pi-tui', ..., 'typebox'], skipped: [], scopeDir: '.../node_modules/@earendil-works'}
 ```

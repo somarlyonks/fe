@@ -12,12 +12,18 @@ import {linkPiDeps} from '../src/index.mjs'
  * @param {string} root
  * @param {string} version
  * @param {string[]} names
+ * @param {string[]} [hostPackages]
  */
-function fakeInstall (root, version, names) {
-    const scope = join(root, 'releases', version, 'node_modules', '@earendil-works')
+function fakeInstall (root, version, names, hostPackages = []) {
+    const releaseModules = join(root, 'releases', version, 'node_modules')
+    const scope = join(releaseModules, '@earendil-works')
     for (const name of names) {
         mkdirSync(join(scope, name), {recursive: true})
         writeFileSync(join(scope, name, 'package.json'), JSON.stringify({name: `@earendil-works/${name}`, version}))
+    }
+    for (const name of hostPackages) {
+        mkdirSync(join(releaseModules, name), {recursive: true})
+        writeFileSync(join(releaseModules, name, 'package.json'), JSON.stringify({name, version}))
     }
     writeFileSync(join(root, 'current-version'), version)
     return scope
@@ -78,7 +84,82 @@ test('skips gracefully without a Pi install', () => {
 
         assert.equal(result.ok, false)
         assert.deepEqual(result.linked, [])
+        assert.deepEqual(result.skipped, [])
         assert.match(result.reason ?? '', /not found/)
+    } finally {
+        rmSync(dir, {recursive: true, force: true})
+    }
+})
+
+test('links typebox alongside @earendil-works packages and refreshes existing symlinks', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pi-link-deps-'))
+
+    try {
+        const installRoot = join(dir, 'install')
+        fakeInstall(installRoot, '9.9.9', ['pi-tui'], ['typebox'])
+
+        const target = join(dir, 'repo')
+        const targetModules = join(target, 'node_modules')
+        mkdirSync(targetModules, {recursive: true})
+        // Simulate a stale/broken symlink from an earlier Pi release.
+        symlinkSync(join(installRoot, 'old-typebox'), join(targetModules, 'typebox'), 'dir')
+
+        const result = linkPiDeps({target, installRoot})
+
+        assert.equal(result.ok, true)
+        assert.deepEqual(result.linked.sort(), ['pi-tui', 'typebox'])
+        assert.deepEqual(result.skipped, [])
+
+        const link = join(targetModules, 'typebox')
+        assert.equal(lstatSync(link).isSymbolicLink(), true)
+        assert.equal(existsSync(join(link, 'package.json')), true)
+    } finally {
+        rmSync(dir, {recursive: true, force: true})
+    }
+})
+
+test('skips typebox when a real copy is already installed in node_modules', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pi-link-deps-'))
+
+    try {
+        const installRoot = join(dir, 'install')
+        fakeInstall(installRoot, '9.9.9', ['pi-tui'], ['typebox'])
+
+        const target = join(dir, 'repo')
+        const realTypebox = join(target, 'node_modules', 'typebox')
+        mkdirSync(realTypebox, {recursive: true})
+        writeFileSync(join(realTypebox, 'package.json'), JSON.stringify({name: 'typebox', version: '0.0.1-local'}))
+
+        const result = linkPiDeps({target, installRoot})
+
+        assert.equal(result.ok, true)
+        assert.deepEqual(result.linked, ['pi-tui'])
+        assert.deepEqual(result.skipped, ['typebox'])
+        assert.equal(lstatSync(realTypebox).isSymbolicLink(), false)
+    } finally {
+        rmSync(dir, {recursive: true, force: true})
+    }
+})
+
+test('removes stale typebox symlink without touching unrelated top-level symlinks', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pi-link-deps-'))
+
+    try {
+        const installRoot = join(dir, 'install')
+        fakeInstall(installRoot, '9.9.9', ['pi-tui'])
+
+        const target = join(dir, 'repo')
+        const targetModules = join(target, 'node_modules')
+        mkdirSync(targetModules, {recursive: true})
+        symlinkSync(join(installRoot, 'old-typebox'), join(targetModules, 'typebox'), 'dir')
+        symlinkSync(join(dir, 'other-pkg'), join(targetModules, 'other-pkg'), 'dir')
+
+        const result = linkPiDeps({target, installRoot})
+
+        assert.equal(result.ok, true)
+        assert.deepEqual(result.linked, ['pi-tui'])
+        assert.equal(lstatSync(join(targetModules, 'typebox'), {throwIfNoEntry: false}), undefined)
+        assert.equal(lstatSync(join(targetModules, 'other-pkg')).isSymbolicLink(), true)
     } finally {
         rmSync(dir, {recursive: true, force: true})
     }
