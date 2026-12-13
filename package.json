@@ -13,7 +13,7 @@
   "devDependencies": {
     "@rollup/plugin-typescript": "12.1.1",
     "@somarlyonks/commitlint": "4.0.1",
-    "@somarlyonks/eslint": "1.4.0",
+    "@somarlyonks/eslint": "1.5.0",
     "@types/gulp": "4.0.17",
     "@types/jest": "29.5.14",
     "eslint": "10.8.0",
